@@ -6,7 +6,8 @@ node_modules/
 *.out
 .DS_Store
 patent.md
-yc_llm_aisus.md.playwright-cli/
+yc_llm_aisus.md
+.playwright-cli/
 
 # local dev tooling (preview server config lives in the main checkout .claude/)
 .claude/
