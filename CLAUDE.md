@@ -4,98 +4,39 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a personal portfolio and blog website for yashdagade.com, hosted on GitHub Pages. It's built as a lightweight static site using vanilla HTML, CSS, and JavaScript with no frameworks. The site consists of a main portfolio section and a separate blog subsystem with a Python-based build pipeline.
+yashdagade.com: a personal site on GitHub Pages (custom domain in [CNAME](CNAME)), published from `main`. Vanilla HTML, CSS and JavaScript with no build step and no framework: files are served as they are. The design (white, deep-blue accent `#1432F5`, hairline line art, mono + serif type) is inspired by paradigm.xyz.
 
-## Common Commands
+## Running locally
 
-### Development Server
 ```bash
 npm start
-# Starts http-server on port 8000 for local development
+# http-server on port 8000
 ```
 
-### Blog Publishing Pipeline
-```bash
-python blogs/convert_md_to_html.py
-# Run from the repository root
-# Processes all markdown files from blogs/export/ and blogs/posts/
-# Generates HTML files in blogs/exportpages/
-# Creates/updates blogs/exportpages/posts.json with metadata
-# Copies images to blogs/exportpages/images/
-# Excludes posts tagged "Personal" from public output
-```
+Any static server works (`python3 -m http.server`).
 
-Note: Python 3 and the `markdown` library are required for blog conversion.
+## Structure
 
-## Architecture
+### Home page: interactive scenes ([index.html](index.html))
+- [site/js/core.js](site/js/core.js): the shell. Scene registry (`Site.register`), routing (`#lpwm` …), the [1]–[5] index row, keys (1–5, ← →), the Find palette [F], the menu [M], the wordmark, sound toggle. Also used by every text page (`Site.boot({ page: … })`).
+- [site/js/audio.js](site/js/audio.js): the Web Audio engine (`Site.audio`): buses, voices, granular beds, a 16th-note clock.
+- [site/js/scenes/](site/js/scenes/): one file per scene: `lpwm.js` [1], `lpjepa.js` [2], `skywindfarm.js` [3], `robot.js` [4], `radialvcreg.js` (hidden: menu and Find only), `build.js` (the Build film; hidden: no key, at `/build`) with its soundtrack `build-score.js`.
+- Key [5] is the About page ([me.html](me.html)), not a scene.
 
-### Main Portfolio Site (Root Directory)
-- **[index.html](index.html)** - Primary landing page with about section and project portfolio
-- **[press.html](press.html)** - Media coverage and awards aggregator
-- **[script.js](script.js)** - Interactive hover effects for project screenshots (desktop only)
-- **[style.css](style.css)** - Global styling with responsive design (breakpoint at 800px)
-- **[assets/](assets/)** - Static assets including project images, social icons, and resume PDFs
+### Text pages (page mode)
+- [me.html](me.html): About: text on the left, every project ("Stints") on the right, background music when sound is on.
+- [books.html](books.html): books read (covers in `site/img/books/`, 360 px tall, `hd/` 500 px).
+- [press.html](press.html), [credits.html](credits.html) (portrait credits for the Build film), [goals.html](goals.html) (hidden: linked from nowhere, `noindex`).
+- Essays: [dearmoderneducation.html](dearmoderneducation.html), [fromsubtoexp.html](fromsubtoexp.html) (with [site/css/essay.css](site/css/essay.css), [site/js/essay.js](site/js/essay.js)).
+- Redirect stubs: `about.html` → `/me`, `build.html` → `#build`, `robot.html` → `#robot`, `dearmorderneducation.html` (old misspelling).
+- [old/](old/): the previous site, archived (it uses `scripts/` and `styles/`).
 
-Key features:
-- Hover image preview system with preloading for smooth interactions
-- Responsive mobile design that degrades complex animations
-- "Friends links" positioned dynamically to avoid overlap with social icons
-- No frameworks - pure vanilla JavaScript
+### Data and assets
+- [site/js/stints.js](site/js/stints.js): the project catalog (`Site.STINTS`), one row per project; shared by the About page's list (`Site.renderStints`) and the Build film.
+- `site/img/`: projects, photos, SkyWindFarm figures, robot renders, builders' portraits, book covers, icons. `assets/`: PDFs and older images.
+- [tex/main.tex](tex/main.tex): the resume; build with `latexmk -pdf main.tex` in `tex/` (the PDF is committed; LaTeX build files are not).
 
-### Blog Subsystem (blogs/ Directory)
-- **[blogs/convert_md_to_html.py](blogs/convert_md_to_html.py)** - Build script that converts markdown to HTML
-- **[blogs/export/](blogs/export/)** - Primary source for markdown blog posts (~61 files)
-- **[blogs/posts/](blogs/posts/)** - Additional hand-written markdown posts
-- **[blogs/exportpages/](blogs/exportpages/)** - Generated HTML blog posts (output directory)
-- **[blogs/exportpages/posts.json](blogs/exportpages/posts.json)** - Generated metadata file consumed by frontend
-- **[blogs/scripts/blog.js](blogs/scripts/blog.js)** - Dynamic filtering, sorting, and blog loading
-- **[blogs/styles/blog.css](blogs/styles/blog.css)** - Blog-specific styling with grid layout
-
-### Markdown Post Format
-Blog posts must follow this format:
-```markdown
-# Post Title
-Date: YYYY-MM-DD
-Tags: Tag1, Tag2, Tag3
-
-Content goes here...
-```
-
-- Title (first h1) is required
-- Date and Tags metadata are extracted by the build script
-- Posts without tags or tagged "Personal" are excluded from public output
-- Images should be in a folder matching the markdown filename (without .md extension)
-
-### Blog Filtering System
-The blog frontend ([blogs/scripts/blog.js](blogs/scripts/blog.js)) provides:
-- Tag-based filtering via dropdown
-- Sort by date (ascending/descending)
-- Dynamic loading from posts.json
-- Color-coded tag categories
-
-## Key Technical Details
-
-### Image Management
-- Main site images stored in [assets/](assets/)
-- Blog images are automatically copied from source directories to [blogs/exportpages/images/](blogs/exportpages/images/)
-- Image paths are updated automatically by the Python build script
-- Main site uses image preloading for hover effects
-
-### Responsive Design
-- Mobile breakpoint at 800px width
-- Hover effects disabled on mobile (touch devices)
-- Friend links automatically hidden if they would overlap with social icons
-- Blog uses responsive grid layout
-
-### Git Workflow
-- Main branch: `main`
-- Site is automatically published via GitHub Pages
-- Custom domain configured via [CNAME](CNAME) file (www.yashdagade.com)
-
-## Important Notes
-
-- **No build step for main site** - HTML, CSS, and JS are served directly
-- **Python script must be run manually** after adding/editing blog posts
-- **Personal posts are filtered** - Any post tagged "Personal" or without tags won't appear publicly
-- **Image paths matter** - Blog images should be in folders matching their source markdown filename
-- When adding new blog posts, place markdown files in either [blogs/export/](blogs/export/) or [blogs/posts/](blogs/posts/), then run the Python conversion script
+## Conventions
+- Cache busting: pages load scripts and styles with `?v=rN`. Bump the number on every page that loads a file when that file changes.
+- Book covers: resize to 360 px tall (1x) and 500 px tall (`hd/`, 2x), JPEG, no metadata.
+- Photos: strip EXIF/GPS. Personal photos not used by the site are kept out of git (see `.gitignore`).
