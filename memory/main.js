@@ -103,8 +103,8 @@
   class Player { // draw(t) for t in 0 .. T; rate: units per second; hold: seconds at the end before it starts again
     constructor(host, T, draw, { rate = 42, hold = 2.6, controls = false, pausable = true } = {}) {
       Object.assign(this, { host, T, draw, rate, hold, t: still ? T : 0, on: !still, seen: false });
-      if (controls) { const r = (this.r = el("input", "scrub")); r.type = "range"; r.min = 0; r.max = T; r.step = "any"; r.setAttribute("aria-label", "Position in the episode"); r.oninput = () => { this.t = +r.value; this.on = false; this.show(); }; r.onchange = () => { this.on = !still; }; host.append(r); }
-      if (pausable) { host.title = "Click to pause or play"; host.onclick = (e) => { if (!e.target.closest("canvas")) return; this.on = !this.on; if (this.on && this.t >= T) this.t = 0; }; }
+      if (controls) { const r = (this.r = el("input", "scrub")); r.type = "range"; r.min = 0; r.max = T; r.step = "any"; r.setAttribute("aria-label", "Position in the episode"); r.oninput = () => { clearTimeout(this.wait); this.t = +r.value; this.on = false; this.show(); }; r.onchange = () => { this.wait = setTimeout(() => { this.on = !still; }, 4000); }; host.append(r); }
+      if (pausable) { host.title = "Click to pause or play"; host.onclick = (e) => { if (!e.target.closest("canvas")) return; clearTimeout(this.wait); this.on = !this.on; if (this.on && this.t >= T) this.t = 0; }; }
       host._player = this; eye.observe(host); players.add(this); this.ro = new ResizeObserver(() => this.show()); this.ro.observe(host); this.show();
     }
     tick(dt) { if (!this.on || !this.seen) return; this.t += dt * this.rate; if (this.t > this.T + this.hold * this.rate) this.t = 0; this.show(); }
@@ -235,7 +235,7 @@
       }
       const now = known.length, was = k ? d.known[k - 1].length : 0, N = L.pairing.length; say.className = "event" + (now > was ? " hot" : "");
       say.textContent = now > was ? (L.pairing[known[now - 1]] === L.leaf ? "The right tunnel at last." : `Tunnel ${now} leads to a wrong room: written into the memory.`) : now ? `${now} of ${N} tunnels tried.` : "Nothing known yet: every tunnel could be the one.";
-    }, { rate: 1.35, hold: 4 });
+    }, { rate: 1.35, hold: 4, controls: true });
   };
 
   /* six goals in a row; the tunnels are paired anew at every goal */
@@ -251,7 +251,7 @@
         const p = at(m.path, last), q = at(m.path, Math.min(last + 1, m.end[5])), f = u - last, same = inRoom(L, ...p) === inRoom(L, ...q); agent(g, ...(same ? [p[0] + f * (q[0] - p[0]), p[1] + f * (q[1] - p[1])] : p), 7);
         const met = m.success.reduce((a, s, j) => a + (m.end[j] <= u && s), 0); foot(`<span class="dots">${m.success.map((s, j) => `<i class="${m.end[j] <= u ? (s ? "y" : "n") : j === i ? "now" : ""}"></i>`).join("")}</span> ${t >= m.end[5] ? `<b class="${met === 6 ? "ok" : "ko"}">${met} of 6 goals</b>` : `goal ${i + 1} of 6`}`);
       }
-    }, { rate: 11, hold: 3 });
+    }, { rate: 11, hold: 3, controls: true });
   };
 
   /* who reads the memory: two switches on the architecture */
