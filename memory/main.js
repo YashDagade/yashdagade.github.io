@@ -97,21 +97,18 @@
   }
 
   /* ------------------------------------------------------------------ playing: one clock per figure, running only while it is on screen */
-  const players = new Set(), eye = new IntersectionObserver((L) => L.forEach((e) => { const p = e.target._player, was = p.seen; p.seen = e.isIntersecting; if (p.seen && !was && p.b && p.on && document.body.dataset.deck) p.t = 0; }), { rootMargin: "60px" });
+  const players = new Set(), eye = new IntersectionObserver((L) => L.forEach((e) => { e.target._player.seen = e.isIntersecting; }), { rootMargin: "60px" });
   let last = 0;
   requestAnimationFrame(function tick(now) { const dt = Math.min(0.1, (now - last) / 1000); last = now; requestAnimationFrame(tick); for (const p of players) try { p.tick(dt); } catch (e) { players.delete(p); console.error(e); } });
-  const PLAY = '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg>', PAUSE = '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3.5 2.5h3v11h-3zm6 0h3v11h-3z"/></svg>';
   class Player { // draw(t) for t in 0 .. T; rate: units per second; hold: seconds at the end before it starts again
-    constructor(host, T, draw, { rate = 42, hold = 2.6, unit = "step", controls = true, start = 0 } = {}) {
-      Object.assign(this, { host, T, draw, rate, hold, unit, t: still ? T : start, on: !still, seen: false });
-      if (controls) {
-        const bar = el("div", "player"), b = (this.b = el("button")), r = (this.r = el("input")), o = (this.o = el("output")); b.type = "button"; r.type = "range"; r.min = 0; r.max = T; r.step = "any"; r.setAttribute("aria-label", "Position in the episode");
-        b.onclick = () => { this.on = !this.on; if (this.on && this.t >= T) this.t = 0; this.show(); }; r.oninput = () => { this.t = +r.value; this.on = false; this.show(); }; bar.append(b, r, o); host.append(bar);
-      }
+    constructor(host, T, draw, { rate = 42, hold = 2.6, controls = false, pausable = true } = {}) {
+      Object.assign(this, { host, T, draw, rate, hold, t: still ? T : 0, on: !still, seen: false });
+      if (controls) { const r = (this.r = el("input", "scrub")); r.type = "range"; r.min = 0; r.max = T; r.step = "any"; r.setAttribute("aria-label", "Position in the episode"); r.oninput = () => { this.t = +r.value; this.on = false; this.show(); }; r.onchange = () => { this.on = !still; }; host.append(r); }
+      if (pausable) { host.title = "Click to pause or play"; host.onclick = (e) => { if (!e.target.closest("canvas")) return; this.on = !this.on; if (this.on && this.t >= T) this.t = 0; }; }
       host._player = this; eye.observe(host); players.add(this); this.ro = new ResizeObserver(() => this.show()); this.ro.observe(host); this.show();
     }
     tick(dt) { if (!this.on || !this.seen) return; this.t += dt * this.rate; if (this.t > this.T + this.hold * this.rate) this.t = 0; this.show(); }
-    show() { const t = clamp(this.t, 0, this.T); this.draw(t); if (this.r) { this.r.value = t; this.o.textContent = `${this.unit} ${Math.floor(t)}`; const s = this.on ? "pause" : "play"; if (this.b.dataset.s !== s) { this.b.dataset.s = s; this.b.innerHTML = this.on ? PAUSE : PLAY; this.b.setAttribute("aria-label", this.on ? "Pause" : "Play"); } } }
+    show() { const t = clamp(this.t, 0, this.T); this.draw(t); if (this.r) this.r.value = t; }
     stop() { players.delete(this); eye.unobserve(this.host); this.ro.disconnect(); }
   }
 
@@ -133,7 +130,7 @@
         if (bg) {
           const i = bridgeFilm(p.ctx(), bg, w.open, p.f, t, COLOR[p.k]); let s = 0; const met = p.f.goals.reduce((a, q) => a + ((s += q[1]) <= t && q[0]), 0); s = 0;
           p.foot(`<span class="dots">${p.f.goals.map((q, j) => `<i class="${(s += q[1]) <= t ? (q[0] ? "y" : "n") : j === i ? "now" : ""}"></i>`).join("")}</span> ${over ? `<b class="${met === 6 ? "ok" : ""}">${met} of 6</b>` : `${met} met`}`);
-        } else { const k = tunnelFilm(p.ctx(), w.layout, p.f, t, COLOR[p.k]); p.foot(over ? (p.f.done ? `<span class="ok">reached in ${p.f.steps} steps</span>` : `<span class="ko">not reached</span>`) + again(k) : `step ${Math.floor(t)}` + again(k)); }
+        } else { const k = tunnelFilm(p.ctx(), w.layout, p.f, t, COLOR[p.k]); p.foot(over ? (p.f.done ? `<span class="ok">reached in ${p.f.steps} steps</span>` : `<span class="ko">not reached</span>`) + again(k) : again(k)); }
       }
     }, { rate: bg ? 52 : 40 });
   };
@@ -144,7 +141,7 @@
     const L = [["tr3", "Tunnel Room 3", "3 tunnels: 6 ways to pair them"], ["tr5", "Tunnel Room 5", "5 tunnels: 120 ways"], ["tr8", "Tunnel Room 8", "8 tunnels: 40,320 ways"], ["bridges", "Bridges", "4 gates, one of them open"]];
     const P = L.map(([k, n, c]) => { const p = panel(grid, k, n, INK, false, n); p.foot(c); const f = D[k].films.ours; if (k !== "bridges") f.cross ||= crossings(D[k].layout, f.path); return { k, f, w: D[k], ...p }; });
     const row = el("div", "chips"), b = el("button", "chip", "Show what is hidden"); b.type = "button"; b.setAttribute("aria-pressed", "false"); row.append(b); host.append(row);
-    const pl = new Player(host, 100, (u) => { h = still ? +hidden : h + (hidden - h) * 0.14; for (const p of P) { const n = p.f.path.length / 2 - 1, t = Math.min(u * 2.6, 1e9) % (n + 90); if (p.k === "bridges") bridgeFilm(p.ctx(), bg, p.w.open, p.f, Math.min(t, n), COLOR.ours, h > 0.5); else tunnelFilm(p.ctx(), p.w.layout, p.f, Math.min(t, n), COLOR.ours, h); } }, { rate: 14, hold: 0, controls: false });
+    const pl = new Player(host, 100, (u) => { h = still ? +hidden : h + (hidden - h) * 0.14; for (const p of P) { const n = p.f.path.length / 2 - 1, t = Math.min(u * 2.6, 1e9) % (n + 90); if (p.k === "bridges") bridgeFilm(p.ctx(), bg, p.w.open, p.f, Math.min(t, n), COLOR.ours, h > 0.5); else tunnelFilm(p.ctx(), p.w.layout, p.f, Math.min(t, n), COLOR.ours, h); } }, { rate: 14, hold: 0 });
     pl.T = 1e6; b.onclick = () => { hidden = !hidden; b.setAttribute("aria-pressed", hidden); b.textContent = hidden ? "Hide it again" : "Show what is hidden"; pl.show(); };
   };
 
@@ -152,7 +149,7 @@
   W.random = async (host) => {
     const D = await load("worlds.json"), bg = await image("bridges.png"), grid = el("div", "films n4"); host.append(grid);
     const P = [["tr3", "Tunnel Room 3"], ["tr5", "Tunnel Room 5"], ["tr8", "Tunnel Room 8"], ["bridges", "Bridges"]].map(([k, n]) => { const p = panel(grid, k, n, INK, false, n + ": a random walk"); p.foot(""); return { k, r: D[k].random, ...p }; });
-    new Player(host, 300, (t) => { for (const { k, r, ctx } of P) { const g = ctx(); if (k === "bridges") bridgeFilm(g, bg, r.open, r, t, "#5a4300", false); else { rooms(g, r.layout); trail(g, r.path, t, "#7d858e", 45); tunnels(g, r.layout); agent(g, ...spot(r.path, t), Math.min(r.layout.agent, 7)); } } }, { controls: false, rate: 34, hold: 0.5 });
+    new Player(host, 300, (t) => { for (const { k, r, ctx } of P) { const g = ctx(); if (k === "bridges") bridgeFilm(g, bg, r.open, r, t, "#5a4300", false); else { rooms(g, r.layout); trail(g, r.path, t, "#7d858e", 45); tunnels(g, r.layout); agent(g, ...spot(r.path, t), Math.min(r.layout.agent, 7)); } } }, { rate: 34, hold: 0.5 });
   };
 
   /* try it: the reader is the agent */
@@ -174,7 +171,7 @@
       const dt = Math.min(0.1, Math.max(0, t - before)); before = t;
       if (move) { let left = dt * (still ? 1e5 : 185); while (move && left > 0) { const [a, b] = [move.points[move.i], move.points[move.i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; const step = Math.min(left, len * (1 - move.a)); move.a += step / len; left -= step; pos = [a[0] + move.a * (b[0] - a[0]), a[1] + move.a * (b[1] - a[1])]; if (move.a >= 1 - 1e-6) { move.i++; move.a = 0; if (move.i >= move.points.length - 1) { const f = move.done; move = null; f(); left = 0; } } } }
       const g = ctx(); rooms(g, L); tunnels(g, L); star(g, ...L.target, 9.5); agent(g, ...pos, 6.5);
-    }, { rate: 1, controls: false }); p.on = true; p.t = 0;
+    }, { rate: 1, pausable: false }); p.on = true; p.t = 0;
   };
 
   /* the planning horizon: circles of 1, 2, 3 imagined steps, a tunnel beyond them */
@@ -186,7 +183,7 @@
       for (let k = 1; k <= 3; k++) { const a = clamp(t - 0.5 * k + 0.4, 0, 1); g.globalAlpha = a; g.setLineDash(k === 3 ? [5, 4] : []); disc(g, x, y, S * k * (0.75 + 0.25 * a), k === 3 ? "rgba(31,90,166,.07)" : null, COLOR.ours, 1.8); g.setLineDash([]); text(g, "h = " + k, x, y - S * k + 8, 10.5, COLOR.ours, 500); g.globalAlpha = 1; }
       agent(g, x, y, 7);
       if (far) { const a = clamp((t - 3.4) * 1.6, 0, 1); g.globalAlpha = a; disc(g, 195, 106, 17, null, "#c0392b", 2.4); text(g, "known", 206, 68, 11, "#c0392b", 700, "right"); text(g, "dead end", 206, 80, 11, "#c0392b", 700, "right"); g.globalAlpha = 1; }
-    }, { rate: 1.15, hold: 3, controls: false });
+    }, { rate: 1.15, hold: 3 });
   };
 
   /* prediction energy along one episode, with and without the memory */
@@ -209,7 +206,7 @@
       q.save(); q.translate(10, 163); q.rotate(-Math.PI / 2); text(q, "prediction energy", 0, 0, 11.5, SOFT, 400); q.restore(); for (const s of [0, 40, 80, 120]) text(q, s, X(s), 310, 11, SOFT, 400); text(q, "environment step", 246, 324, 11.5, SOFT, 400);
       const i = Math.ceil(t / d.fs) - 1, c = d.cross.map((v, j) => [v, j]).filter(([v, j]) => v && j - 1 <= i && i <= j + 1).pop(); say.className = "event" + (c && c[0] === 1 ? " hot" : "");
       say.textContent = !c ? "Walking: everything is as predicted, and almost nothing is written." : c[0] === 1 ? `Tunnel ${letter[d.tunnel[c[1]]]} for the first time: a surprise, so it is written.` : d.off[c[1]] + d.off[Math.max(0, c[1] - 1)] < 0.2 ? `Tunnel ${letter[d.tunnel[c[1]]]} again, moments later: the last frames still show it, so nobody is surprised.` : `Tunnel ${letter[d.tunnel[c[1]]]} again: without memory a surprise once more, with it hardly any.`;
-    }, { rate: 13, hold: 3 });
+    }, { rate: 13, hold: 3, controls: true });
   };
 
   /* the cost-to-go over the map while the agent explores */
@@ -238,7 +235,7 @@
       }
       const now = known.length, was = k ? d.known[k - 1].length : 0, N = L.pairing.length; say.className = "event" + (now > was ? " hot" : "");
       say.textContent = now > was ? (L.pairing[known[now - 1]] === L.leaf ? "The right tunnel at last." : `Tunnel ${now} leads to a wrong room: written into the memory.`) : now ? `${now} of ${N} tunnels tried.` : "Nothing known yet: every tunnel could be the one.";
-    }, { rate: 1.35, hold: 4, unit: "move" });
+    }, { rate: 1.35, hold: 4 });
   };
 
   /* six goals in a row; the tunnels are paired anew at every goal */
@@ -254,7 +251,7 @@
         const p = at(m.path, last), q = at(m.path, Math.min(last + 1, m.end[5])), f = u - last, same = inRoom(L, ...p) === inRoom(L, ...q); agent(g, ...(same ? [p[0] + f * (q[0] - p[0]), p[1] + f * (q[1] - p[1])] : p), 7);
         const met = m.success.reduce((a, s, j) => a + (m.end[j] <= u && s), 0); foot(`<span class="dots">${m.success.map((s, j) => `<i class="${m.end[j] <= u ? (s ? "y" : "n") : j === i ? "now" : ""}"></i>`).join("")}</span> ${t >= m.end[5] ? `<b class="${met === 6 ? "ok" : "ko"}">${met} of 6 goals</b>` : `goal ${i + 1} of 6`}`);
       }
-    }, { rate: 11, unit: "move", hold: 3 });
+    }, { rate: 11, hold: 3 });
   };
 
   /* who reads the memory: two switches on the architecture */

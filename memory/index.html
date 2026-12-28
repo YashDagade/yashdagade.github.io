@@ -10,10 +10,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous" onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
-<script defer src="main.js?v=1"></script>
+<script defer src="main.js?v=2"></script>
 </head>
 <body>
 <header class="head">
@@ -22,7 +22,7 @@
   <p class="authors-note">The author list is not final.</p>
   <div class="buttons">
     <span class="btn muted" aria-disabled="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3M5.7 8h4.6M5.7 11h4.6"/></svg>Paper <small>coming soon</small></span>
-    <a class="btn" href="slides/"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1.5 2.5h13v8.5h-13zM8 11v3M5 14.2h6"/></svg>Slides</a>
+    <a class="btn" href="energy-based-memory-slides.pptx" download><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1.5 2.5h13v8.5h-13zM8 11v3M5 14.2h6"/></svg>Slides <small>.pptx</small></a>
     <span class="btn muted" aria-disabled="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4L1 8l4 4M11 4l4 4-4 4M9.300 2.500L6.700 13.500"/></svg>Code <small>coming soon</small></span>
   </div>
 </header>
@@ -30,10 +30,10 @@
 <main>
   <figure style="margin-top:0">
     <div data-w="films" data-world="tr8" data-show="ours none" data-layout="duo"></div>
-    <figcaption>Eight identical tunnels, and only one leads to the star. Nothing in the image says which. Both agents see only pixels. With our memory the agent tries each tunnel once; without it, it keeps walking back into tunnels it has already tried (red).</figcaption>
+    <figcaption>Eight identical tunnels. One leads to the star.</figcaption>
   </figure>
 
-  <p class="lead">JEPA world models plan from the last few frames, so they forget what an episode has taught them. We give them a small neural <b>memory that is written by the model's own prediction error</b> and read by <b>both the predictor and the planner</b>. From pixels, in four worlds with a hidden fact, it raises success by <b>31 to 60 points</b> over no memory. It is the only memory we tested that stays <b>above 85% in every world</b>.</p>
+  <p class="lead">JEPA world models plan from the last few frames, so they forget what an episode has taught them. We give them a small neural <b>memory that is written by the model's own prediction error</b> and read by <b>both the predictor and the planner</b>. It is the only memory we tested that <b>consistently improves planning by more than 30 points</b> in every world where something is hidden.</p>
 
   <!-- ------------------------------------------------------------ motivation -->
   <section id="motivation">
@@ -57,7 +57,6 @@
     <p class="text center">Where does each tunnel lead? Which bridge is open? The answer is new in every episode, appears in no frame, and is needed to reach the goal. So the agent has to explore, then use what it found.</p>
     <figure>
       <div data-w="worlds"></div>
-      <figcaption>Our agent in each world, from pixels. Numbers: the order in which it tried the tunnels.</figcaption>
     </figure>
 
     <h3 class="center">It learns from random walks</h3>
@@ -86,15 +85,14 @@
     </div>
     <h3 class="center" style="margin-top:44px">Switch the reads off and see</h3>
     <div data-w="who"></div>
-    <figcaption>Success (%) from pixels. One trained model per world; at test time the memory is emptied for the part that is switched off. Mean over 3 training seeds.</figcaption>
+    <figcaption>Planning success from pixels.</figcaption>
   </section>
 
   <!-- ------------------------------------------------------------ method -->
   <section id="method">
     <h2>Energy-based memory</h2>
     <p class="text center">A small neural network whose weights change <b>during the episode</b>. It trains itself at test time, and its only teacher is the world model's own prediction error: its surprise.</p>
-    <figure><div class="scroll"><img class="diagram wide-diagram" style="max-width:860px" src="img/method.svg" alt="The method. The prediction error between imagined and observed latent state writes the memory; the predictor and the cost-to-go both read it; the planner acts."></div>
-      <figcaption>Dashed: the write, one gradient step on the prediction energy after every real step. Solid orange: the two reads.</figcaption></figure>
+    <figure><div class="scroll"><img class="diagram wide-diagram" style="max-width:860px" src="img/method.svg" alt="The method. The prediction error between imagined and observed latent state writes the memory; the predictor and the cost-to-go both read it; the planner acts."></div></figure>
     <div class="cols top">
       <div class="role" style="--c:#d9730d"><b>Inner loop: remember this episode</b>
         <p>After every real step, the memory's weights \(\phi=(W_1,W_2)\) take one gradient step on the energy of that step. What was predicted leaves almost no trace. A surprise is stored in proportion.</p>
@@ -110,7 +108,7 @@
     <h3 class="center">Surprise decides what is stored</h3>
     <p class="text center">With its memory emptied, the model keeps being surprised by tunnels it has already been through. With the memory, a known tunnel becomes predictable.</p>
     <figure><div data-w="trace"></div>
-      <figcaption>One random-policy episode in Tunnel Room 3 (from positions). Energy 1 = the average surprise of a first crossing. Over all held-out episodes, the energy at a known tunnel is 0.29 with the memory and 0.60 without. From pixels, a known tunnel changes the memory only 0.06 times as much as a new one, and ordinary walking 0.02 times.</figcaption></figure>
+      <figcaption>Energy 1 is the average surprise of a first crossing. Over all test episodes, a known tunnel scores 0.29 with the memory and 0.60 without.</figcaption></figure>
 
     <h3 class="center">A cost-to-go that reads the same memory</h3>
     <p class="text center">Distance in latent space cannot know that a tunnel is a dead end. Our cost-to-go reads the memory at keys computed from the state it scores, and estimates the number of steps still to go, over the layouts the memory has not ruled out.</p>
@@ -118,7 +116,7 @@
 
     <h3 class="center">At test time: write on surprise, dream with the memory</h3>
     <figure><div class="scroll"><img class="diagram" style="max-width:640px" src="img/inference.svg" alt="Observe, write the surprise, dream three steps with the memory read-only, act."></div>
-      <figcaption>All trained weights are frozen. Only the memory changes, once per real step. While the planner dreams, the memory is read and never written, so an imagined outcome is never stored as a fact.</figcaption></figure>
+      <figcaption>Only the memory changes. While the planner dreams, it is read and never written.</figcaption></figure>
 
     <h3 class="center">What a memory for a world model needs</h3>
     <figure><div class="scroll"><table class="t"><thead><tr><th>Memory</th><th>Written by<br>prediction error</th><th>Constant<br>size</th><th>Read by the<br>cost-to-go</th><th>Learns<br>how to write</th></tr></thead><tbody><tr class=""><td>GRU, state-space model</td><td><span class="no">✗</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td></tr><tr class=""><td>Full context</td><td>–</td><td><span class="no">✗</span></td><td><span class="yes">✓</span></td><td>–</td></tr><tr class=""><td>Key-value slots, recurrent memory transformer</td><td><span class="no">✗</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td></tr><tr class=""><td>Titans-style</td><td>own recall loss</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td></tr><tr class=""><td>Test-time training</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="no">✗</span></td><td><span class="no">✗</span></td></tr><tr class=""><td>Kernel memory of errors</td><td><span class="yes">✓</span></td><td><span class="no">✗</span></td><td><span class="no">✗</span></td><td><span class="no">✗</span></td></tr><tr class="ours"><td>Energy-based memory (ours)</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td></tr></tbody></table></div><figcaption>The memory has 26,624 numbers from pixels, whether the episode lasts ten steps or ten thousand.</figcaption></figure>
@@ -137,7 +135,7 @@
       <figcaption>Success (%) from pixels. Every model shares the same frozen encoder, predictor, training data and planner, and plans with its own learned cost-to-go (test-time training and kernel memory: the no-memory model's). Bold: the best in a column, and every mean within one standard deviation of it. Tunnel Room 5 allows 150 steps, the other rooms 300; Bridges counts goals 2–6, which leave no time to test a bridge again.</figcaption></figure>
 
     <h3 class="center" style="margin-top:56px">One episode, every memory</h3>
-    <p class="text center note">One test episode per world, chosen to be typical of each memory. Circles: the order in which the tunnels were tried. Red: going back into one already tried. Numbers and charts: all test episodes, 3 training seeds.</p>
+    <p class="text center note">One typical test episode per world. Red: going back into a tunnel already tried.</p>
     <div class="tabs">
       <button data-panel="p-tr3">3 tunnels</button><button data-panel="p-tr5">5 tunnels</button><button data-panel="p-tr8" data-first>8 tunnels</button><button data-panel="p-br">Bridges</button>
     </div>
@@ -169,7 +167,7 @@
     <p class="text center">The learned cost-to-go at every point of the map. Blue is near the goal, red is far. Each wrong tunnel is written once, and from then on it is far from the goal. With the memory emptied, the map never changes.</p>
     <div class="tabs" data-for="land"><button data-world="tr3">3 tunnels</button><button data-world="tr5" data-first>5 tunnels</button><button data-world="tr8">8 tunnels</button></div>
     <figure><div data-w="landscape" data-world="tr5" data-show="geo ours emptied ctx rmt ssm titans" id="land"></div>
-      <figcaption>All models walk the same path. Agreement: rank correlation with the true distance, over the middle room (left room with 3 tunnels). Averaged over nine layouts, after every wrong tunnel: 0.61 with our memory and 0.22 emptied with 5 tunnels, 0.31 and 0.19 with 8. Each map uses its own colour range. From pixels; 3 tunnels: from positions.</figcaption></figure>
+      <figcaption>One layout; all models walk the same path. Agreement is the rank correlation with the true distance. Averaged over nine layouts it ends at 0.61 with our memory and 0.22 without (5 tunnels), 0.31 and 0.19 (8 tunnels).</figcaption></figure>
   </section>
 
   <!-- ------------------------------------------------------------ analysis -->
@@ -211,7 +209,7 @@
     <h2>When the world changes</h2>
     <p class="text center">Six goals in a row, and the tunnels are paired anew at every goal, without warning. A memory trained on worlds that never change goes stale. Trained on episodes with <b>one</b> change, it notices each new surprise and overwrites what it knew.</p>
     <figure><div data-w="change"></div>
-      <figcaption>Our memory in both panels, same goals and same changes (from positions). Colours show which tunnels are paired now; the agent does not see them.</figcaption></figure>
+      <figcaption>Our memory in both. Colours show which tunnels are paired; the agent does not see them.</figcaption></figure>
     <figure><div class="scroll"><table class="t"><thead><tr class="group"><th colspan="2"></th><th colspan="3"><span>goals 2–6</span></th></tr><tr><th>Memory</th><th>Goal 1</th><th>No change</th><th>New pairing<br>at each goal</th><th>Hardest<br>goals</th></tr></thead><tbody><tr class="panel"><td colspan="5">Trained with a change</td></tr><tr class="ours"><td>Energy-based memory (ours)</td><td><b>87.4</b><span class="sd">±10.1</span></td><td><b>91.7</b><span class="sd">±6.6</span></td><td><b>85.1</b><span class="sd">±7.2</span></td><td><b>73.6</b><span class="sd">±12.1</span></td></tr><tr class="sub"><td>&emsp;emptied at each change</td><td>87.4<span class="sd">±10.1</span></td><td>–</td><td>88.6<span class="sd">±7.8</span></td><td>76.9<span class="sd">±16.3</span></td></tr><tr class=""><td>GRU</td><td>69.3<span class="sd">±1.3</span></td><td>65.9<span class="sd">±1.6</span></td><td>71.5<span class="sd">±4.0</span></td><td>40.7<span class="sd">±5.9</span></td></tr><tr class=""><td>Full context</td><td>72.2<span class="sd">±4.0</span></td><td>70.4<span class="sd">±2.6</span></td><td>70.9<span class="sd">±2.7</span></td><td>46.0<span class="sd">±5.5</span></td></tr><tr class=""><td>RMT</td><td>70.7<span class="sd">±4.5</span></td><td>69.6<span class="sd">±4.7</span></td><td>68.4<span class="sd">±6.8</span></td><td>37.3<span class="sd">±12.3</span></td></tr><tr class=""><td>State-space model</td><td>68.1<span class="sd">±1.3</span></td><td>65.2<span class="sd">±1.0</span></td><td>68.3<span class="sd">±4.6</span></td><td>34.3<span class="sd">±8.0</span></td></tr><tr class=""><td>Titans-style</td><td><b>85.6</b><span class="sd">±16.6</span></td><td><b>85.6</b><span class="sd">±20.6</span></td><td><b>67.5</b><span class="sd">±22.0</span></td><td><b>45.0</b><span class="sd">±37.5</span></td></tr><tr class=""><td>No memory</td><td>63.3<span class="sd">±1.1</span></td><td>62.0<span class="sd">±1.1</span></td><td>44.6<span class="sd">±1.1</span></td><td>0.9<span class="sd">±0.9</span></td></tr><tr class="panel"><td colspan="5">Trained without changes</td></tr><tr class=""><td>Energy-based memory (ours)</td><td>93.7<span class="sd">±4.5</span></td><td>95.4<span class="sd">±1.1</span></td><td>60.2<span class="sd">±9.4</span></td><td>45.5<span class="sd">±13.4</span></td></tr><tr class="sub"><td>&emsp;emptied at each change</td><td>93.7<span class="sd">±4.5</span></td><td>–</td><td>78.4<span class="sd">±3.4</span></td><td>57.9<span class="sd">±7.7</span></td></tr><tr class=""><td>RMT</td><td><b>98.5</b><span class="sd">±1.3</span></td><td><b>97.3</b><span class="sd">±2.6</span></td><td><b>76.7</b><span class="sd">±10.1</span></td><td><b>71.7</b><span class="sd">±9.6</span></td></tr><tr class=""><td>Titans-style</td><td><b>99.6</b><span class="sd">±0.6</span></td><td><b>99.3</b><span class="sd">±0.5</span></td><td><b>75.6</b><span class="sd">±7.1</span></td><td><b>67.6</b><span class="sd">±10.4</span></td></tr><tr class=""><td>GRU</td><td>71.9<span class="sd">±5.0</span></td><td>68.1<span class="sd">±4.5</span></td><td><b>72.8</b><span class="sd">±2.4</span></td><td>45.6<span class="sd">±6.1</span></td></tr><tr class=""><td>State-space model</td><td>70.7<span class="sd">±2.8</span></td><td>70.1<span class="sd">±4.2</span></td><td><b>72.2</b><span class="sd">±1.4</span></td><td>45.1<span class="sd">±1.1</span></td></tr><tr class=""><td>Full context</td><td>71.5<span class="sd">±1.7</span></td><td>69.6<span class="sd">±2.1</span></td><td>64.1<span class="sd">±1.6</span></td><td>33.6<span class="sd">±1.2</span></td></tr><tr class=""><td>No memory</td><td>65.6<span class="sd">±1.1</span></td><td>61.4<span class="sd">±1.4</span></td><td>44.1<span class="sd">±1.4</span></td><td>2.6<span class="sd">±0.7</span></td></tr></tbody></table></div>
       <figcaption>Success (%) from pixels, Tunnel Room 3. “Emptied at each change” is told when the change happens, as a reference.</figcaption></figure>
   </section>
@@ -247,7 +245,7 @@
   <!-- ------------------------------------------------------------ conclusion -->
   <section id="conclusion">
     <h2>Conclusion</h2>
-    <p class="lead">When a remembered fact pays off beyond the planning horizon, a memory must reach both the predictor and the planner. Energy-based memory does this with one signal the world model already has: its own surprise. Trained on random walks only, it learns what to store, holds it in a constant-size network, and plans with it.</p>
+    <p class="lead">When a remembered fact pays off beyond the planning horizon, a memory must reach both the predictor and the planner. Energy-based memory does this with one signal the world model already has: its own surprise. Trained on random walks only, it is the only memory we tested that <b>consistently improves planning by more than 30 points</b> in every world where something is hidden.</p>
     <p class="text note"><b>Limits so far.</b> The hidden facts are discrete and the worlds are two-dimensional. Full context, which stores the whole episode, is still better with eight tunnels, and two other memories are better with three. Our recipe was tuned more than the baselines. Results use 3 training seeds.</p>
     <h3 class="center" style="margin-top:44px">Citation</h3>
     <p class="center note">The paper and code are coming soon.</p>
